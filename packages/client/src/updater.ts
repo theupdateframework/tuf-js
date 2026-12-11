@@ -1,4 +1,5 @@
 import { Metadata, MetadataKind, TargetFile, Targets } from '@tufjs/models';
+import crypto from 'crypto';
 import debug from 'debug';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -149,9 +150,16 @@ export class Updater {
         // Verify hashes and length of downloaded file
         await targetInfo.verify(fs.createReadStream(fileName));
 
-        // Copy file to target path
+        // Copy file to target path. Copy to a temp file in the same
+        // directory first, then rename it into place: a rename within one
+        // directory is atomic, so a concurrent reader of targetPath never
+        // observes a partially-written file (see sigstore/sigstore-js#1752,
+        // filed against @sigstore/tuf, a downstream consumer of this
+        // method).
         log('WRITE %s', targetPath);
-        fs.copyFileSync(fileName, targetPath);
+        const tmpPath = `${targetPath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+        fs.copyFileSync(fileName, tmpPath);
+        fs.renameSync(tmpPath, targetPath);
       }
     );
 

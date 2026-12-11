@@ -207,5 +207,34 @@ describe('Updater', () => {
       const targetPath = await subject.downloadTarget(targetInfo);
       expect(fs.readFileSync(targetPath, 'utf-8')).toEqual(target.content);
     });
+
+    // Regression test for sigstore/sigstore-js#1752: a concurrent reader of
+    // targetPath must never see a partially-written file. Writing directly
+    // to targetPath with copyFileSync does not guarantee that; copying to a
+    // temp file in the same directory and renaming it into place does,
+    // since the rename is atomic.
+    it('writes the target atomically: copy to a temp file, then rename into place', async () => {
+      const targetInfo = await subject.getTargetInfo(target.name);
+      assert(targetInfo);
+
+      const copyFileSyncSpy = jest.spyOn(fs, 'copyFileSync');
+      const renameSyncSpy = jest.spyOn(fs, 'renameSync');
+
+      const targetPath = await subject.downloadTarget(targetInfo);
+
+      expect(copyFileSyncSpy).toHaveBeenCalledTimes(1);
+      const copyDestination = copyFileSyncSpy.mock.calls[0][1] as string;
+      expect(copyDestination).not.toEqual(targetPath);
+      expect(path.dirname(copyDestination)).toEqual(path.dirname(targetPath));
+
+      expect(renameSyncSpy).toHaveBeenCalledTimes(1);
+      expect(renameSyncSpy).toHaveBeenCalledWith(copyDestination, targetPath);
+
+      expect(fs.readFileSync(targetPath, 'utf-8')).toEqual(target.content);
+      expect(fs.existsSync(copyDestination)).toBe(false);
+
+      copyFileSyncSpy.mockRestore();
+      renameSyncSpy.mockRestore();
+    });
   });
 });
