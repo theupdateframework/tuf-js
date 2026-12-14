@@ -27,7 +27,7 @@
     "babel-plugin-transform-import-meta": "^2.3.3",
     "eslint": "^10.15.0",
     "jest": "^30.5.2",
-    "nock": "^15.0.6",
+    "nock": "^15.0.7",
     "prettier": "^3.10.1",
     "ts-jest": "^29.4.15",
     "typescript": "^6.0.2",
