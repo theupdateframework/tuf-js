@@ -46,7 +46,7 @@
     "tuf-js": "6.0.3"
   },
   "devDependencies": {
-    "oclif": "^6.0.15",
+    "oclif": "^6.0.19",
     "shx": "^0.4.0",
     "tslib": "^2.9.1"
   },
