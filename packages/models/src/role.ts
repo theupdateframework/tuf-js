@@ -1,8 +1,8 @@
 import crypto from 'crypto';
-import { minimatch } from 'minimatch';
 import util from 'util';
 import { ValueError } from './error';
 import { guard, JSONObject, JSONValue } from './utils';
+import { matchSegment } from './utils/glob';
 
 export const TOP_LEVEL_ROLE_NAMES = [
   'root',
@@ -238,7 +238,7 @@ function isTargetInPathPattern(target: string, pattern: string): boolean {
   }
 
   return zip(targetParts, patternParts).every(([targetPart, patternPart]) =>
-    minimatch(targetPart, patternPart)
+    matchSegment(targetPart, patternPart)
   );
 }
 
