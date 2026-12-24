@@ -27,23 +27,36 @@ export function matchSegment(segment: string, pattern: string): boolean {
     return false;
   }
 
-  const chars = Array.from(segment);
+  // Without surrogates, the characters can be read from the string itself.
+  const chars = /[\ud800-\udfff]/.test(segment) ? Array.from(segment) : segment;
   const tokens = getTokens(pattern);
 
-  // On a mismatch only the last `*` takes one more character, so the work is
+  // What follows the last `*` has to match the end of the segment. Checking it
+  // first rules out most segments early.
+  let end = chars.length;
+  let last = tokens.length;
+  while (last > 0 && tokens[last - 1] !== null) {
+    if (end === 0 || !matchChar(chars[--end], tokens[--last])) {
+      return false;
+    }
+  }
+  if (last === 0) {
+    return end === 0;
+  }
+
+  // On a mismatch only the latest `*` takes one more character, so the work is
   // bounded by the length of the segment times the length of the pattern.
   let c = 0;
   let t = 0;
   let star = -1;
   let starChar = 0;
-  while (c < chars.length) {
-    const token = tokens[t];
-    if (token === null) {
+  while (t < last) {
+    if (tokens[t] === null) {
       star = t++;
       starChar = c;
-    } else if (
-      typeof token === 'string' ? token === chars[c] : token?.(chars[c])
-    ) {
+    } else if (c === end) {
+      return false;
+    } else if (matchChar(chars[c], tokens[t])) {
       c++;
       t++;
     } else if (star !== -1) {
@@ -53,7 +66,11 @@ export function matchSegment(segment: string, pattern: string): boolean {
       return false;
     }
   }
-  return tokens.slice(t).every((token) => token === null);
+  return true;
+}
+
+function matchChar(char: string, token: Token): boolean {
+  return typeof token === 'string' ? token === char : !!token?.(char);
 }
 
 function getTokens(pattern: string): Token[] {

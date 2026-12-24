@@ -14,6 +14,13 @@ describe('matchSegment', () => {
     ['foo', 'foo*', true],
     ['abcbd', 'a*b?', true],
     ['abcb', 'a*b?', false],
+    ['aba', '*ab*', true],
+    ['ab', 'ab*b', false],
+    ['aab', '*ab', true],
+    ['abab', '*ab*ab', true],
+    ['ab', '*ab*ab', false],
+    ['a😀b😀', '*😀?😀', true],
+    ['a😀', 'a??', false],
     ['', '*', false],
     ['', '', true],
     ['a', '', false],
@@ -69,6 +76,7 @@ describe('matchSegment', () => {
 
   it.each([
     ['many stars', 'a'.repeat(5000), '*a'.repeat(50) + 'b'],
+    ['many stars in the middle', 'a'.repeat(5000), '*a'.repeat(50) + '*b*'],
     ['unclosed classes', 'a', '['.repeat(50000)],
     ['unclosed negated classes', 'a', '[!'.repeat(50000)],
   ])('is fast with %s', (_, segment, pattern) => {
