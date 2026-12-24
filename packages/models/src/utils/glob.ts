@@ -7,6 +7,9 @@ const CLASS = /\[(?:[!^]|(?![!^]))(?:\\.|[^\\])(?:\\.|[^\]\\])*\]/suy;
 const CHAR = /\\.|./suy;
 const RANGE = /(\\.|.)(?:-(\\.|.))?/gsu;
 
+// The same limit as in minimatch. Parsing takes far more memory than the text.
+const MAX_PATTERN_LENGTH = 65536;
+
 // The same few patterns are checked for every target, so their tokens are
 // kept. The limits bound the memory that untrusted metadata can take up.
 const MAX_CACHED_PATTERNS = 256;
@@ -18,7 +21,8 @@ const cache = new Map<string, Token[]>();
  *
  * `*`, `?` and `[...]` are special and never match a leading dot, and `\`
  * escapes. Everything else, such as `{` or a leading `!`, is literal, and
- * POSIX classes such as `[[:alpha:]]` are not supported.
+ * POSIX classes such as `[[:alpha:]]` are not supported. An empty segment, `.`
+ * and `..` only match themselves.
  */
 export function matchSegment(segment: string, pattern: string): boolean {
   if (['', '.', '..'].includes(segment) || !/[*?[\\]/.test(pattern)) {
@@ -26,6 +30,10 @@ export function matchSegment(segment: string, pattern: string): boolean {
   }
   if (segment.startsWith('.') && !/^\\?\./.test(pattern)) {
     return false;
+  }
+
+  if (pattern.length > MAX_PATTERN_LENGTH) {
+    throw new TypeError('pattern is too long');
   }
 
   // Without surrogates, the characters can be read from the string itself.

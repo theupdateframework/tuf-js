@@ -25,6 +25,10 @@ describe('matchSegment', () => {
     ['', '', true],
     ['a', '', false],
     ['a\nb', 'a?b', true],
+    ['a\nb', 'a\n*', true],
+    ['ab', '?', false],
+    ['ab', 'a**b', true],
+    ['a'.repeat(300), 'a'.repeat(299) + '*', true],
     ['😀', '?', true],
     // Character classes
     ['b', '[abc]', true],
@@ -33,12 +37,16 @@ describe('matchSegment', () => {
     ['b', '[!a-c]', false],
     ['d', '[^a-c]', true],
     [']', '[]]', true],
+    [']', '[!]b]', false],
+    ['😁', '[😀-🙏]', true],
+    ['😀', '\ud83d*', false],
     ['-', '[a-]', true],
     ['[a', '[a', true],
     ['[]', '[]', true],
     ['a', '[!]', false],
     ['a', '[^]', false],
     ['a', '[!]b]', true],
+    ['[!]', '[!]', true],
     ['b', '[z-a]', false],
     ['b', '[!z-a]', false],
     ['b', '[!z-ac]', true],
@@ -47,12 +55,17 @@ describe('matchSegment', () => {
     ['*', '\\*', true],
     ['a', '\\*', false],
     [']', '[\\]]', true],
+    ['-', '[a\\-c]', true],
+    ['b', '[a\\-c]', false],
+    ['!', '[\\!a]', true],
     // Leading dots
     ['.foo', '*', false],
     ['.foo', '?foo', false],
     ['.foo', '[!a]foo', false],
     ['.foo', '.*', true],
+    ['.foo', '\\.*', true],
     ['..', '.*', false],
+    ['.', '\\.', false],
     // Everything else is literal
     ['a', '{a,b}', false],
     ['{a,b}', '{a,b}', true],
@@ -78,10 +91,15 @@ describe('matchSegment', () => {
     ['many stars', 'a'.repeat(5000), '*a'.repeat(50) + 'b'],
     ['many stars in the middle', 'a'.repeat(5000), '*a'.repeat(50) + '*b*'],
     ['unclosed classes', 'a', '['.repeat(50000)],
-    ['unclosed negated classes', 'a', '[!'.repeat(50000)],
+    ['unclosed negated classes', 'a', '[!'.repeat(30000)],
   ])('is fast with %s', (_, segment, pattern) => {
     const start = performance.now();
     expect(matchSegment(segment, pattern)).toBe(false);
     expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('rejects a pattern that is too long', () => {
+    expect(() => matchSegment('a', '*'.repeat(65536))).not.toThrow();
+    expect(() => matchSegment('a', '*'.repeat(65537))).toThrow(TypeError);
   });
 });
