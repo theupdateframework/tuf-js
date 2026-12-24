@@ -17,7 +17,8 @@ const cache = new Map<string, Token[]>();
  * Matches one path segment against a shell pattern, as described in glob(7).
  *
  * `*`, `?` and `[...]` are special and never match a leading dot, and `\`
- * escapes. Everything else, such as `{` or a leading `!`, is literal.
+ * escapes. Everything else, such as `{` or a leading `!`, is literal, and
+ * POSIX classes such as `[[:alpha:]]` are not supported.
  */
 export function matchSegment(segment: string, pattern: string): boolean {
   if (['', '.', '..'].includes(segment) || !/[*?[\\]/.test(pattern)) {
@@ -81,7 +82,9 @@ function getTokens(pattern: string): Token[] {
       if (cache.size >= MAX_CACHED_PATTERNS) {
         cache.clear();
       }
-      cache.set(pattern, tokens);
+      // A copy, because a piece of a split string can keep the whole string in
+      // memory. Metadata paths can be megabytes long.
+      cache.set(structuredClone(pattern), tokens);
     }
   }
   return tokens;
