@@ -1,10 +1,17 @@
-type Token = '*' | ((char: string) => boolean);
+// `null` is a `*`, and a string is one literal character.
+type Token = null | string | ((char: string) => boolean);
 
 // A class has at least one member, and a `]` in first position is one.
 // The lookahead keeps `[!]` from being read as a class that contains `!`.
 const CLASS = /\[(?:[!^]|(?![!^]))(?:\\.|[^\\])(?:\\.|[^\]\\])*\]/suy;
 const CHAR = /\\.|./suy;
 const RANGE = /(\\.|.)(?:-(\\.|.))?/gsu;
+
+// The same few patterns are checked for every target, so their tokens are
+// kept. The limits bound the memory that untrusted metadata can take up.
+const MAX_CACHED_PATTERNS = 256;
+const MAX_CACHED_LENGTH = 256;
+const cache = new Map<string, Token[]>();
 
 /**
  * Matches one path segment against a shell pattern, as described in glob(7).
@@ -13,7 +20,7 @@ const RANGE = /(\\.|.)(?:-(\\.|.))?/gsu;
  * escapes. Everything else, such as `{` or a leading `!`, is literal.
  */
 export function matchSegment(segment: string, pattern: string): boolean {
-  if (segment === '' || segment === '.' || segment === '..') {
+  if (['', '.', '..'].includes(segment) || !/[*?[\\]/.test(pattern)) {
     return segment === pattern;
   }
   if (segment.startsWith('.') && !/^\\?\./.test(pattern)) {
@@ -21,7 +28,7 @@ export function matchSegment(segment: string, pattern: string): boolean {
   }
 
   const chars = Array.from(segment);
-  const tokens = tokenize(pattern);
+  const tokens = getTokens(pattern);
 
   // On a mismatch only the last `*` takes one more character, so the work is
   // bounded by the length of the segment times the length of the pattern.
@@ -31,10 +38,12 @@ export function matchSegment(segment: string, pattern: string): boolean {
   let starChar = 0;
   while (c < chars.length) {
     const token = tokens[t];
-    if (token === '*') {
+    if (token === null) {
       star = t++;
       starChar = c;
-    } else if (token?.(chars[c])) {
+    } else if (
+      typeof token === 'string' ? token === chars[c] : token?.(chars[c])
+    ) {
       c++;
       t++;
     } else if (star !== -1) {
@@ -44,7 +53,21 @@ export function matchSegment(segment: string, pattern: string): boolean {
       return false;
     }
   }
-  return tokens.slice(t).every((token) => token === '*');
+  return tokens.slice(t).every((token) => token === null);
+}
+
+function getTokens(pattern: string): Token[] {
+  let tokens = cache.get(pattern);
+  if (!tokens) {
+    tokens = tokenize(pattern);
+    if (pattern.length <= MAX_CACHED_LENGTH) {
+      if (cache.size >= MAX_CACHED_PATTERNS) {
+        cache.clear();
+      }
+      cache.set(pattern, tokens);
+    }
+  }
+  return tokens;
 }
 
 function tokenize(pattern: string): Token[] {
@@ -71,14 +94,13 @@ function matchAt(regex: RegExp, text: string, index: number) {
 
 function toToken(text: string): Token {
   if (text === '*') {
-    return text;
+    return null;
   }
   if (text === '?') {
     return () => true;
   }
   if (text.length === 1 || !text.startsWith('[')) {
-    const literal = unescape(text);
-    return (char) => char === literal;
+    return unescape(text);
   }
 
   const negated = /^\[[!^]/.test(text);

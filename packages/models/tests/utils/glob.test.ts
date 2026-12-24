@@ -56,6 +56,15 @@ describe('matchSegment', () => {
     ['Foo', 'foo', false],
   ])('%j against %j is %j', (segment, pattern, expected) => {
     expect(matchSegment(segment, pattern)).toBe(expected);
+    // Again, with the pattern in the cache
+    expect(matchSegment(segment, pattern)).toBe(expected);
+  });
+
+  it('matches more patterns than the cache holds', () => {
+    for (let i = 0; i < 1000; i++) {
+      expect(matchSegment(`${i}.tgz`, `${i}.*`)).toBe(true);
+      expect(matchSegment(`${i}.tgz`, `${i + 1}.*`)).toBe(false);
+    }
   });
 
   it.each([
